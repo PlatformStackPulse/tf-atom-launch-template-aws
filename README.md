@@ -3,9 +3,47 @@
 [![CI](https://github.com/PlatformStackPulse/tf-atom-launch-template-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/PlatformStackPulse/tf-atom-launch-template-aws/actions/workflows/ci.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blueviolet)
 
-## Purpose
+Terraform atom module that provisions an **AWS EC2 Launch Template** — the reusable
+instance blueprint consumed by Auto Scaling Groups, Spot fleets, and EC2 fleets.
+It follows the [tf-label](https://github.com/PlatformStackPulse/tf-label) context
+convention (`namespace`/`stage`/`name` → deterministic `id` and tags) and is
+enable/disable-able via the `enabled` flag.
 
-Terraform atom: AWS Launch Template - defines EC2 instance configuration for ASG use.
+## Features
+
+- **Launch template** for EC2/ASG consumption with a deterministic tf-label name and tags.
+- **IMDSv2 enforced** — metadata `http_tokens = "required"`, endpoint enabled, hop limit 2.
+- **Encrypted root volume** — `gp3` by default, size-configurable, `encrypted = true`,
+  `delete_on_termination = true`.
+- **Optional detailed monitoring** via `monitoring_enabled` (default `true`).
+- **Optional network interface** block (public IP association + security groups).
+- **Optional IAM instance profile** attachment by name.
+- **Instance tag specifications** — merges tf-label tags with a `Name = id` tag.
+- **Conditional creation** — set `enabled = false` to create no resources.
+
+## Usage
+
+```hcl
+module "launch_template" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-launch-template-aws.git?ref=v1.0.0"
+
+  # tf-label context
+  namespace = "eg"
+  stage     = "prod"
+  name      = "web"
+
+  # instance blueprint
+  image_id      = "ami-0123456789abcdef0"
+  instance_type = "t3.medium"
+
+  root_volume_size = 30
+  root_volume_type = "gp3"
+
+  tags = {
+    Team = "platform"
+  }
+}
+```
 
 ## Module Documentation
 
@@ -76,3 +114,21 @@ Terraform atom: AWS Launch Template - defines EC2 instance configuration for ASG
 | <a name="output_id"></a> [id](#output\_id) | ID of the launch template |
 | <a name="output_latest_version"></a> [latest\_version](#output\_latest\_version) | Latest version number |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests use the native `terraform test` framework with a mocked AWS provider
+(no real cloud calls). They assert on plan-known values: the tf-label `id`, the
+`enabled` output, input pass-throughs, and that `enabled = false` creates nothing.
+
+```bash
+# Unit tests (mocked provider, no AWS credentials required)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+
+# Or via the Makefile
+make test-unit
+```
+
+Integration tests (if present) live under `tests/integration` and run with
+`terraform test -test-directory=tests/integration`.
